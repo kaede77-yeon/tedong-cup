@@ -10,7 +10,7 @@ export const metadata = { title: "대회 기록" };
 export default function TournamentsPage({ searchParams }: PageProps<"/tournaments">) {
   return (
     <>
-      <PageTitle sub="연도별·월별 월례대회 기록">대회 기록</PageTitle>
+      <PageTitle sub="연도별·월별 대회 기록">대회 기록</PageTitle>
       <Suspense fallback={<Loading />}>
         <Archive searchParams={searchParams} />
       </Suspense>

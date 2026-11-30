@@ -134,8 +134,18 @@ export function computeMemberStats(records: TournamentRecord[]): Map<string, Mem
   return stats;
 }
 
-/** 통계 랭킹 정렬: 우승 → 승률 → 승수 → 득실차 */
-type RankKeys = Pick<MemberStats, "titles" | "winRate" | "wins" | "diff">;
+/**
+ * 통계 랭킹 정렬 (올림픽 메달 순위 방식):
+ * 우승 → 준우승 → 3위 횟수 → 승률 → 승수 → 득실차
+ */
+type RankKeys = Pick<MemberStats, "titles" | "runnerUps" | "thirds" | "winRate" | "wins" | "diff">;
 export function compareMemberStats(a: RankKeys, b: RankKeys): number {
-  return b.titles - a.titles || b.winRate - a.winRate || b.wins - a.wins || b.diff - a.diff;
+  return (
+    b.titles - a.titles ||
+    b.runnerUps - a.runnerUps ||
+    b.thirds - a.thirds ||
+    b.winRate - a.winRate ||
+    b.wins - a.wins ||
+    b.diff - a.diff
+  );
 }

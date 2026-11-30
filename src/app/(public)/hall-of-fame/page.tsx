@@ -12,7 +12,7 @@ export const metadata = { title: "명예의 전당" };
 export default function HallOfFamePage({ searchParams }: PageProps<"/hall-of-fame">) {
   return (
     <>
-      <PageTitle sub="월례대회 그룹별 우승·준우승·3위">명예의 전당</PageTitle>
+      <PageTitle sub="대회 그룹별 우승·준우승·3위">명예의 전당</PageTitle>
       <Suspense fallback={<Loading />}>
         <List searchParams={searchParams} />
       </Suspense>

@@ -104,6 +104,24 @@ describe("computeMemberStats", () => {
     const list = [...stats.values()].sort(compareMemberStats);
     expect(list[0].titles).toBeGreaterThanOrEqual(list[1].titles);
   });
+
+  it("랭킹 정렬: 올림픽 방식(우승→준우승→3위) 다음 승률→승수→득실차", () => {
+    const base = { titles: 0, runnerUps: 0, thirds: 0, winRate: 50, wins: 5, diff: 0 };
+    const rows = {
+      gold1: { ...base, titles: 1 },
+      silver3: { ...base, runnerUps: 3, winRate: 90 },
+      silver3bronze1: { ...base, runnerUps: 3, thirds: 1, winRate: 10 },
+      bronze5: { ...base, thirds: 5 },
+      none_rate60: { ...base, winRate: 60 },
+      none_wins9: { ...base, wins: 9 },
+      none_diff5: { ...base, diff: 5 },
+      none: { ...base },
+    };
+    const order = Object.entries(rows)
+      .sort(([, a], [, b]) => compareMemberStats(a, b))
+      .map(([k]) => k);
+    expect(order).toEqual(["gold1", "silver3bronze1", "silver3", "bronze5", "none_rate60", "none_wins9", "none_diff5", "none"]);
+  });
 });
 
 describe("buildHallOfFame", () => {

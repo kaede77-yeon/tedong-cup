@@ -33,7 +33,7 @@ export function NewTournamentForm() {
           setOpen(true);
         }}
       >
-        <Plus className="size-5" />새 월례대회 만들기
+        <Plus className="size-5" />새 대회 만들기
       </Button>
     );
   }
