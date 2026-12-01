@@ -442,6 +442,48 @@ describe("푸시 알림", () => {
     });
   });
 
+  it("대회 종료 시 그룹별 우승자 이름과 함께 결과 알림 (그룹이 여럿이면 그룹명 표기)", async () => {
+    await pushRoute.POST(req("POST", "/", sub(1), false));
+    const ids = await seedMembers(12);
+    const t = await newTournament("2026-12-20");
+    const mk = async (name: string, members: string[]) =>
+      json(
+        await groupsRoute.POST(
+          req("POST", "/", { name, method: "HANUL_AA", size: 6, entries: members.map((id) => ({ memberId: id, displayName: "x" })) }),
+          ctx({ id: t.id }),
+        ),
+      );
+    const g1 = await mk("1부", ids.slice(0, 6));
+    const g2 = await mk("2부", ids.slice(6));
+    await flushAfter();
+    sendNotification.mockReset(); // 대회 생성 알림은 제외하고 종료 알림만 검사
+
+    const award = { winners: ["1", "2"], runnersUp: ["3", "4"] };
+    const done = await completeRoute.POST(req("POST", "/", { awards: { [g1.id]: award, [g2.id]: award } }), ctx({ id: t.id }));
+    expect(done.status).toBe(200);
+    await flushAfter();
+
+    const names = (g: { participants: { code: string; displayName: string }[] }) =>
+      ["1", "2"].map((c) => g.participants.find((p) => p.code === c)!.displayName).join("·");
+    expect(sendNotification).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(sendNotification.mock.calls[0][1])).toEqual({
+      title: "테동회 대회 결과가 확정되었습니다",
+      body: `${t.title} · 1부 우승 ${names(g1)} · 2부 우승 ${names(g2)}`,
+      url: `/tournaments/${t.id}`,
+      tag: `tournament-done-${t.id}`,
+    });
+  });
+
+  it("종료 실패(수상자 누락)면 알림을 보내지 않는다", async () => {
+    await pushRoute.POST(req("POST", "/", sub(1), false));
+    const t = await newTournament();
+    await flushAfter();
+    sendNotification.mockReset();
+    expect((await completeRoute.POST(req("POST", "/", { awards: {} }), ctx({ id: t.id }))).status).toBe(400);
+    await flushAfter();
+    expect(sendNotification).not.toHaveBeenCalled();
+  });
+
   it("발송 실패(일시 오류)는 구독을 지우지 않고 공지 등록도 성공", async () => {
     await pushRoute.POST(req("POST", "/", sub(1), false));
     sendNotification.mockRejectedValue(new WebPushError("server", 500, {}, "", sub(1).endpoint));
