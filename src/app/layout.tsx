@@ -8,6 +8,8 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: { default: "테동회 월례대회", template: "%s · 테동회" },
   description: "테동회 월례대회 대진표, 실시간 순위, 역대 기록",
+  // iOS 홈 화면에 추가했을 때 앱 이름과 전체화면 실행
+  appleWebApp: { capable: true, title: "테동회", statusBarStyle: "default" },
 };
 
 /** 브라우저 상단 색(themeColor)도 선택된 테마의 배경색에 맞춘다 */
