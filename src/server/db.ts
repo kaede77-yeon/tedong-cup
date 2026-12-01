@@ -40,6 +40,7 @@ export async function ensureIndexes(db: Db): Promise<void> {
     db.collection("tournaments").createIndex({ date: -1 }),
     db.collection("groups").createIndex({ tournamentId: 1, order: 1 }),
     db.collection("groups").createIndex({ "participants.memberId": 1 }),
+    db.collection("push_subscriptions").createIndex({ endpoint: 1 }, { unique: true }),
   ]);
 }
 

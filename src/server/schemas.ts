@@ -6,6 +6,22 @@ const code = z.string().regex(/^[1-9A-H]$/);
 
 export const loginSchema = z.object({ password: z.string().min(1) });
 
+/** 브라우저 PushSubscription.toJSON() 형태. 푸시 서비스 주소는 https만 허용 */
+const pushEndpoint = z
+  .string()
+  .max(1000)
+  .refine((v) => v.startsWith("https://"), "알림 구독 주소가 올바르지 않습니다.");
+
+export const pushSubscribeSchema = z.object({
+  endpoint: pushEndpoint,
+  keys: z.object({
+    p256dh: z.string().min(1).max(200),
+    auth: z.string().min(1).max(100),
+  }),
+});
+
+export const pushUnsubscribeSchema = z.object({ endpoint: pushEndpoint });
+
 export const memberCreateSchema = z.object({
   name,
   nickname: z.string().trim().max(30).optional(),

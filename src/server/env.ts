@@ -15,4 +15,12 @@ export const env = {
   get sessionSecret() {
     return required("SESSION_SECRET");
   },
+  /** 웹 푸시(VAPID) 설정. 키가 없으면 null → 알림 발송을 건너뛴다 (선택 기능) */
+  get push() {
+    const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+    const privateKey = process.env.VAPID_PRIVATE_KEY;
+    if (!publicKey || !privateKey) return null;
+    const subject = process.env.VAPID_SUBJECT || "https://github.com/kaede77-yeon/tedong-cup";
+    return { subject, publicKey, privateKey };
+  },
 };

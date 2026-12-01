@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import { LogoIcon } from "@/components/LogoIcon";
+import { PushButton } from "@/components/PushButton";
 import { getCachedSiteTheme } from "@/server/theme";
 import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
 import "./globals.css";
@@ -42,12 +43,15 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
               <LogoIcon />
               테동회 대회관리
             </Link>
+            <div className="flex items-center gap-1">
+            <PushButton />
             <Link
               href="/admin"
               className="-my-1 inline-flex h-9 items-center rounded-full border border-line-strong bg-surface px-4 text-sm font-semibold text-ink shadow-xs transition hover:border-primary hover:text-primary-text active:scale-[0.97]"
             >
               관리자
             </Link>
+            </div>
           </header>
           <main className="flex-1 pb-8">{children}</main>
         </div>

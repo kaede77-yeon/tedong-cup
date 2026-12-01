@@ -1,9 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, verifySessionToken } from "@/server/auth";
 
+/** 인증 없이 허용하는 쓰기 API: 로그인, 회원 기기의 알림 구독 등록/해제 */
+const PUBLIC_WRITE_APIS = new Set(["/api/auth/session", "/api/push/subscriptions"]);
+
 /**
  * 관리자 보호 (1차 방어). 각 쓰기 Route Handler도 requireAdmin()으로 다시 검증한다.
- * - /api/** 의 쓰기(POST/PATCH/PUT/DELETE): 로그인 API를 제외하고 401
+ * - /api/** 의 쓰기(POST/PATCH/PUT/DELETE): PUBLIC_WRITE_APIS를 제외하고 401
  * - /admin/** 페이지: 로그인 페이지를 제외하고 /admin/login 으로 리다이렉트
  */
 export function proxy(req: NextRequest) {
@@ -12,7 +15,7 @@ export function proxy(req: NextRequest) {
 
   if (pathname.startsWith("/api/")) {
     const isWrite = req.method !== "GET" && req.method !== "HEAD";
-    if (isWrite && pathname !== "/api/auth/session" && !authed) {
+    if (isWrite && !PUBLIC_WRITE_APIS.has(pathname) && !authed) {
       return Response.json({ error: "관리자 인증이 필요합니다." }, { status: 401 });
     }
     return NextResponse.next();

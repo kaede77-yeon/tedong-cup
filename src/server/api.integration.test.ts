@@ -8,6 +8,21 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 const { revalidateTag } = vi.hoisted(() => ({ revalidateTag: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidateTag }));
 
+// after()는 요청 컨텍스트 밖(테스트)에서 동작하지 않으므로 즉시 실행하고 완료를 기다릴 수 있게 모아 둔다.
+// web-push 발송은 실제 네트워크 대신 호출 기록으로 검사한다.
+const { afterTasks, sendNotification } = vi.hoisted(() => ({
+  afterTasks: [] as Promise<unknown>[],
+  sendNotification: vi.fn(),
+}));
+vi.mock("next/server", async (orig) => ({
+  ...(await orig<typeof import("next/server")>()),
+  after: (fn: () => Promise<unknown>) => afterTasks.push(fn()),
+}));
+vi.mock("web-push", async (orig) => ({ ...(await orig<typeof import("web-push")>()), sendNotification }));
+const flushAfter = () => Promise.all(afterTasks.splice(0));
+
+process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY = "test-public";
+process.env.VAPID_PRIVATE_KEY = "test-private";
 process.env.ADMIN_PASSWORD = "test-pw";
 process.env.SESSION_SECRET = "test-secret";
 process.env.MONGODB_URI = "mongodb://unused";
@@ -28,6 +43,9 @@ const hofRoute = await import("@/app/api/hall-of-fame/route");
 const noticesRoute = await import("@/app/api/notices/route");
 const noticeRoute = await import("@/app/api/notices/[id]/route");
 const settingsRoute = await import("@/app/api/settings/route");
+const pushRoute = await import("@/app/api/push/subscriptions/route");
+const { proxy } = await import("@/proxy");
+const { WebPushError } = await import("web-push");
 
 let mongod: MongoMemoryServer;
 let client: MongoClient;
@@ -45,7 +63,11 @@ afterAll(async () => {
 
 beforeEach(async () => {
   const db = await getDb();
-  await Promise.all(["members", "tournaments", "groups", "notices", "settings"].map((c) => db.collection(c).deleteMany({})));
+  await Promise.all(
+    ["members", "tournaments", "groups", "notices", "settings", "push_subscriptions"].map((c) => db.collection(c).deleteMany({})),
+  );
+  await flushAfter();
+  sendNotification.mockReset();
 });
 
 const admin = `${SESSION_COOKIE}=${createSessionToken()}`;
@@ -360,5 +382,76 @@ describe("대회 전체 흐름", () => {
 
   it("잘못된 ObjectId는 404", async () => {
     expect((await tournamentRoute.GET(req("GET", "/", undefined, false), ctx({ id: "nope" }))).status).toBe(404);
+  });
+});
+
+describe("푸시 알림", () => {
+  const sub = (n: number) => ({ endpoint: `https://push.example.com/send/${n}`, keys: { p256dh: `p${n}`, auth: `a${n}` } });
+  const subCount = async () => (await getDb()).collection("push_subscriptions").countDocuments();
+
+  it("구독 등록/해제는 로그인 없이 가능하고, 같은 기기는 한 번만 저장", async () => {
+    // proxy도 이 경로의 비로그인 쓰기를 막지 않는다
+    const viaProxy = proxy(req("POST", "/api/push/subscriptions", sub(1), false));
+    expect(viaProxy.status).not.toBe(401);
+
+    expect((await pushRoute.POST(req("POST", "/", sub(1), false))).status).toBe(201);
+    expect((await pushRoute.POST(req("POST", "/", sub(1), false))).status).toBe(201);
+    expect(await subCount()).toBe(1);
+
+    expect((await pushRoute.DELETE(req("DELETE", "/", { endpoint: sub(1).endpoint }, false))).status).toBe(204);
+    expect(await subCount()).toBe(0);
+  });
+
+  it("잘못된 구독 정보는 400 (https가 아닌 주소, 키 누락)", async () => {
+    expect((await pushRoute.POST(req("POST", "/", { ...sub(1), endpoint: "http://evil" }, false))).status).toBe(400);
+    expect((await pushRoute.POST(req("POST", "/", { endpoint: sub(1).endpoint }, false))).status).toBe(400);
+  });
+
+  it("다른 쓰기 API는 여전히 proxy에서 401", () => {
+    expect(proxy(req("POST", "/api/notices", { title: "x" }, false)).status).toBe(401);
+  });
+
+  it("새 공지 등록 시 모든 구독 기기로 알림, 만료된 구독(410)은 삭제", async () => {
+    await pushRoute.POST(req("POST", "/", sub(1), false));
+    await pushRoute.POST(req("POST", "/", sub(2), false));
+    sendNotification.mockImplementation(async (s: { endpoint: string }) => {
+      if (s.endpoint.endsWith("/2")) throw new WebPushError("gone", 410, {}, "", s.endpoint);
+    });
+
+    const notice = await json(await noticesRoute.POST(req("POST", "/", { title: "우천 시 일정 안내" })));
+    await flushAfter();
+
+    expect(sendNotification).toHaveBeenCalledTimes(2);
+    const [, body, opts] = sendNotification.mock.calls[0];
+    expect(JSON.parse(body)).toEqual({ title: "테동회 새 공지사항", body: "우천 시 일정 안내", url: "/", tag: `notice-${notice.id}` });
+    expect(opts.vapidDetails).toMatchObject({ publicKey: "test-public", privateKey: "test-private" });
+    expect(await subCount()).toBe(1); // 410 받은 기기만 정리
+  });
+
+  it("새 대회 생성 시 대회 화면으로 이동하는 알림", async () => {
+    await pushRoute.POST(req("POST", "/", sub(1), false));
+    const t = await newTournament("2026-12-20");
+    await flushAfter();
+
+    expect(sendNotification).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(sendNotification.mock.calls[0][1])).toEqual({
+      title: "테동회 새 대회가 열렸습니다",
+      body: `${t.title} (12월 20일)`,
+      url: `/tournaments/${t.id}`,
+      tag: `tournament-${t.id}`,
+    });
+  });
+
+  it("발송 실패(일시 오류)는 구독을 지우지 않고 공지 등록도 성공", async () => {
+    await pushRoute.POST(req("POST", "/", sub(1), false));
+    sendNotification.mockRejectedValue(new WebPushError("server", 500, {}, "", sub(1).endpoint));
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const r = await noticesRoute.POST(req("POST", "/", { title: "공지" }));
+    await flushAfter();
+
+    expect(r.status).toBe(201);
+    expect(await subCount()).toBe(1);
+    err.mockRestore();
   });
 });

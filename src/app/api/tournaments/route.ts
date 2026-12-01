@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import { handle, parseBody, requireAdmin } from "@/server/api";
+import { queuePush, tournamentPayload } from "@/server/push";
 import { createTournament, listTournaments } from "@/server/repo";
 import { tournamentCreateSchema } from "@/server/schemas";
 
@@ -11,6 +12,8 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   return handle(async () => {
     requireAdmin(req);
-    return createTournament(await parseBody(req, tournamentCreateSchema));
+    const tournament = await createTournament(await parseBody(req, tournamentCreateSchema));
+    queuePush(tournamentPayload(tournament)); // 구독 기기로 새 대회 알림
+    return tournament;
   }, 201);
 }

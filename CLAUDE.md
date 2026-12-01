@@ -18,6 +18,7 @@
 - `MONGODB_URI`: MongoDB Atlas 연결 문자열
 - `ADMIN_PASSWORD`: 관리자 인증용 비밀번호 (또는 시크릿 키)
 - `SESSION_SECRET`: 관리자 세션 쿠키 HMAC 서명 키
+- `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`: 웹 푸시 알림 키 (`npx web-push generate-vapid-keys`로 생성, 선택 `VAPID_SUBJECT`). 없으면 알림 버튼이 숨겨지고 발송을 건너뛴다.
 
 ---
 
@@ -45,7 +46,8 @@
 
 ## 4. 개발 및 코드 컨벤션
 - **DB 연결 캐싱:** Vercel 서버리스 환경에서 커넥션 누수를 방지하기 위해 MongoDB 클라이언트는 전역(global) 싱글톤으로 캐싱한다.
-- **API 설계:** Next.js Route Handlers (`src/app/api/...`)를 사용하며, 쓰기(POST/PATCH/DELETE) 요청은 반드시 관리자 인증 미들웨어/검증을 거친다.
+- **API 설계:** Next.js Route Handlers (`src/app/api/...`)를 사용하며, 쓰기(POST/PATCH/DELETE) 요청은 반드시 관리자 인증 미들웨어/검증을 거친다. 예외는 `src/proxy.ts`의 `PUBLIC_WRITE_APIS`(로그인, 회원 기기 알림 구독 `/api/push/subscriptions`)뿐이다.
+- **푸시 알림:** 새 공지·새 대회 생성 시 `queuePush()`(`src/server/push.ts`)로 응답 후 발송한다. 서비스 워커는 `public/sw.js` (오프라인 캐시 없음).
 - **비즈니스 로직 분리:** 순위 계산(`calculateStandings`) 및 한울 대진표 생성(`generateMatches`) 로직은 순수 함수(`src/lib/...`)로 분리하여 테스트 가능하게 작성한다.
 - **모바일 UX:** 모든 핵심 화면(대진표, 순위표, 점수 입력 모달)은 375px~430px 모바일 뷰포트 기준으로 한 손 조작이 편하게 설계한다.
 - **디자인 시스템 (테마 2종 · 관리자 선택 · 라이트/다크 자동):**
