@@ -59,44 +59,47 @@
   --btn2-line: var(--line-strong);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root,
-  [data-theme="default"] {
-    color-scheme: dark;
-    --bg: #0b0d14;
-    --surface: #141724;
-    --subtle: #1c2031;
-    --raised: #2a3048;
-    --line: rgb(255 255 255 / 0.08);
-    --line-strong: rgb(255 255 255 / 0.16);
-    --ink: #e8eaf2;
-    --muted: #9aa3b8;
-    --faint: #5d667c;
+/*
+ * 다크 모드: <html data-mode="light|dark"> (layout.tsx의 인라인 스크립트가 첫 화면 전에 지정)
+ * 사용자가 고르지 않았으면 기기 설정을 따르고, 헤더의 해/달 버튼으로 직접 고를 수 있다.
+ * :where()로 감싸 원래 미디어쿼리 방식과 같은 우선순위(0,1,0)를 유지한다.
+ */
+:root:where([data-mode="dark"]),
+[data-theme="default"]:where([data-mode="dark"], [data-mode="dark"] *) {
+  color-scheme: dark;
+  --bg: #0b0d14;
+  --surface: #141724;
+  --subtle: #1c2031;
+  --raised: #2a3048;
+  --line: rgb(255 255 255 / 0.08);
+  --line-strong: rgb(255 255 255 / 0.16);
+  --ink: #e8eaf2;
+  --muted: #9aa3b8;
+  --faint: #5d667c;
 
-    --primary: #6366f1;
-    --primary-hover: #7174f5;
-    --primary-fg: #ffffff;
-    --primary-text: #a5b4fc;
-    --primary-soft: rgb(99 102 241 / 0.16);
-    --highlight: rgb(129 140 248 / 0.24);
-    --next-soft: rgb(139 92 246 / 0.14);
-    --next-line: rgb(167 139 250 / 0.55);
-    --next-strong: #8b5cf6;
-    --next-fg: #ffffff;
+  --primary: #6366f1;
+  --primary-hover: #7174f5;
+  --primary-fg: #ffffff;
+  --primary-text: #a5b4fc;
+  --primary-soft: rgb(99 102 241 / 0.16);
+  --highlight: rgb(129 140 248 / 0.24);
+  --next-soft: rgb(139 92 246 / 0.14);
+  --next-line: rgb(167 139 250 / 0.55);
+  --next-strong: #8b5cf6;
+  --next-fg: #ffffff;
 
-    --success: #34d399;
-    --danger: #f87171;
-    --danger-soft: rgb(248 113 113 / 0.12);
-    --warning: #fcd34d;
-    --warning-soft: rgb(251 191 36 / 0.12);
+  --success: #34d399;
+  --danger: #f87171;
+  --danger-soft: rgb(248 113 113 / 0.12);
+  --warning: #fcd34d;
+  --warning-soft: rgb(251 191 36 / 0.12);
 
-    --gold: #fbbf24;
-    --gold-soft: rgb(251 191 36 / 0.14);
-    --silver: #cbd5e1;
-    --silver-soft: rgb(148 163 184 / 0.14);
-    --bronze: #fb923c;
-    --bronze-soft: rgb(234 88 12 / 0.16);
-  }
+  --gold: #fbbf24;
+  --gold-soft: rgb(251 191 36 / 0.14);
+  --silver: #cbd5e1;
+  --silver-soft: rgb(148 163 184 / 0.14);
+  --bronze: #fb923c;
+  --bronze-soft: rgb(234 88 12 / 0.16);
 }
 
 /* ───────── 나이키 테마 ───────── */
@@ -144,40 +147,38 @@
   --btn2-line: transparent;
 }
 
-@media (prefers-color-scheme: dark) {
-  [data-theme="nike"] {
-    color-scheme: dark;
-    --bg: #0d0d0d;
-    --surface: #161616;
-    --subtle: #222222;
-    --raised: #2e2e2e;
-    --line: rgb(255 255 255 / 0.1);
-    --line-strong: rgb(255 255 255 / 0.2);
-    --ink: #f5f5f5;
-    --muted: #9e9ea0;
-    --faint: #707072;
+[data-theme="nike"]:where([data-mode="dark"], [data-mode="dark"] *) {
+  color-scheme: dark;
+  --bg: #0d0d0d;
+  --surface: #161616;
+  --subtle: #222222;
+  --raised: #2e2e2e;
+  --line: rgb(255 255 255 / 0.1);
+  --line-strong: rgb(255 255 255 / 0.2);
+  --ink: #f5f5f5;
+  --muted: #9e9ea0;
+  --faint: #707072;
 
-    /* 다크에서는 흑백 반전: 흰 알약 버튼 + 검정 글자 */
-    --primary: #ffffff;
-    --primary-hover: #e5e5e5;
-    --primary-fg: #111111;
-    --primary-text: #ffffff;
-    --primary-soft: #262626;
-    --highlight: #333333;
+  /* 다크에서는 흑백 반전: 흰 알약 버튼 + 검정 글자 */
+  --primary: #ffffff;
+  --primary-hover: #e5e5e5;
+  --primary-fg: #111111;
+  --primary-text: #ffffff;
+  --primary-soft: #262626;
+  --highlight: #333333;
 
-    --success: #1eaa52;
-    --danger: #ff5a5f;
-    --danger-soft: rgb(255 90 95 / 0.12);
-    --warning: #fcd34d;
-    --warning-soft: rgb(251 191 36 / 0.12);
+  --success: #1eaa52;
+  --danger: #ff5a5f;
+  --danger-soft: rgb(255 90 95 / 0.12);
+  --warning: #fcd34d;
+  --warning-soft: rgb(251 191 36 / 0.12);
 
-    --gold: #fbbf24;
-    --gold-soft: rgb(251 191 36 / 0.14);
-    --silver: #cacacb;
-    --silver-soft: rgb(255 255 255 / 0.08);
-    --bronze: #fb923c;
-    --bronze-soft: rgb(234 88 12 / 0.16);
-  }
+  --gold: #fbbf24;
+  --gold-soft: rgb(251 191 36 / 0.14);
+  --silver: #cacacb;
+  --silver-soft: rgb(255 255 255 / 0.08);
+  --bronze: #fb923c;
+  --bronze-soft: rgb(234 88 12 / 0.16);
 }
 
 @theme inline {

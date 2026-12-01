@@ -51,6 +51,7 @@
 - **비즈니스 로직 분리:** 순위 계산(`calculateStandings`) 및 한울 대진표 생성(`generateMatches`) 로직은 순수 함수(`src/lib/...`)로 분리하여 테스트 가능하게 작성한다.
 - **모바일 UX:** 모든 핵심 화면(대진표, 순위표, 점수 입력 모달)은 375px~430px 모바일 뷰포트 기준으로 한 손 조작이 편하게 설계한다.
 - **디자인 시스템 (테마 2종 · 관리자 선택 · 라이트/다크 자동):**
+  - 다크/일반 모드는 `<html data-mode="light|dark">`로 적용한다. 기본은 기기 설정을 따르고, 헤더의 해/달 버튼(`ModeButton`)으로 기기별 선택(localStorage `color-mode`)을 저장한다. 첫 화면 깜빡임 방지 스크립트는 `src/lib/colorMode.ts`. CSS에서 `prefers-color-scheme` 미디어쿼리 대신 `[data-mode="dark"]`를 쓴다.
   - 관리자가 `/admin/settings`에서 고른 테마가 `<html data-theme="default|nike">`로 모든 화면에 적용된다 (DB `settings` 컬렉션, `getCachedSiteTheme` 캐시 + `revalidateTag("site-theme")`).
     - `default`: 모던 미니멀 · 인디고 #4F46E5 · 둥근 카드 · 은은한 그림자
     - `nike`: `DESIGN.md` 기반 블랙 & 화이트 · 알약 버튼 · 모서리 0 카드 · 그림자 없음 (다크모드는 흑백 반전)

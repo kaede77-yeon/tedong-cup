@@ -117,7 +117,7 @@ export function PushButton() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className={`-my-1 grid size-11 place-items-center rounded-full transition active:scale-[0.95] ${
+        className={`-my-1 grid size-10 place-items-center rounded-full transition active:scale-[0.95] ${
           on ? "text-primary-text" : "text-muted hover:text-ink"
         }`}
         aria-label={on ? "알림 켜짐 (설정 열기)" : "알림 설정"}
