@@ -369,14 +369,24 @@ export async function deleteGroup(groupId: string): Promise<void> {
   await Promise.all(rest.map((r, i) => groups(db).updateOne({ _id: r._id }, { $set: { order: i + 1 } })));
 }
 
-/** 점수 입력/수정. score가 null이면 입력 취소 */
+/**
+ * 점수 입력/수정. score가 null이면 입력 취소.
+ * admin이 아니면(일반 회원) 진행 중 대회의 입력·수정만 가능하고 점수 지우기는 불가.
+ */
 export async function setMatchScore(
   groupId: string,
   order: number,
   score: { scoreA: number; scoreB: number } | null,
+  { admin = true }: { admin?: boolean } = {},
 ): Promise<Match> {
   const db = await getDb();
-  const g = await requireOpenGroup(db, groupId);
+  if (!admin && score === null) throw new HttpError(401, "점수 지우기는 관리자만 할 수 있습니다.");
+  const g = admin ? await requireOpenGroup(db, groupId) : await groups(db).findOne({ _id: oid(groupId, "그룹") });
+  if (!g) throw notFound("그룹");
+  if (!admin) {
+    const t = await tournaments(db).findOne({ _id: g.tournamentId });
+    if (t?.status !== "IN_PROGRESS") throw conflict("종료된 대회는 점수를 입력할 수 없습니다.");
+  }
   if (!g.matches.some((m) => m.order === order)) throw notFound("경기");
   if (score) {
     const v = validateScore(score.scoreA, score.scoreB);

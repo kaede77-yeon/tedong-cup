@@ -27,6 +27,7 @@
 ### 권한 분리
 - **관리자(Admin):** 인증 후 회원 명부 관리, 대회/그룹 생성, 점수 입력/수정, 대회 종료 및 수상자 확정 가능.
 - **일반 회원(Public):** 로그인 없이 URL 접속만으로 실시간 대진표/순위, 과거 대회 기록, 역대 수상자, 개인별 누적 통계 조회 가능.
+  - 예외로 **진행 중(`IN_PROGRESS`) 대회의 경기 점수 입력·수정**은 일반 회원도 대회 화면에서 경기를 눌러 할 수 있다. 점수 지우기, 종료된 대회의 점수 변경, 그 밖의 쓰기는 관리자만 가능.
 
 ### 경기 및 매칭 규칙
 - **형식:** 복식(2 vs 2) 1세트 6게임 선승제 (5:5 타이브레이크). 유효 스코어는 반드시 한쪽 `6`, 상대 `0~5`.
@@ -47,7 +48,7 @@
 
 ## 4. 개발 및 코드 컨벤션
 - **DB 연결 캐싱:** Vercel 서버리스 환경에서 커넥션 누수를 방지하기 위해 MongoDB 클라이언트는 전역(global) 싱글톤으로 캐싱한다.
-- **API 설계:** Next.js Route Handlers (`src/app/api/...`)를 사용하며, 쓰기(POST/PATCH/DELETE) 요청은 반드시 관리자 인증 미들웨어/검증을 거친다. 예외는 `src/proxy.ts`의 `PUBLIC_WRITE_APIS`(로그인, 회원 기기 알림 구독 `/api/push/subscriptions`)뿐이다.
+- **API 설계:** Next.js Route Handlers (`src/app/api/...`)를 사용하며, 쓰기(POST/PATCH/DELETE) 요청은 반드시 관리자 인증 미들웨어/검증을 거친다. 예외는 `src/proxy.ts`의 `PUBLIC_WRITE_APIS`(로그인, 회원 기기 알림 구독 `/api/push/subscriptions`)와 `PUBLIC_WRITE_PATTERNS`(경기 점수 `PATCH /api/groups/[id]/matches/[order]`, 세부 제한은 `setMatchScore`의 `admin` 옵션)뿐이다.
 - **푸시 알림:** 새 공지·새 대회 생성 시 (대회 종료 알림은 보내지 않음) `queuePush()`(`src/server/push.ts`)로 응답 후 발송한다. 서비스 워커는 `public/sw.js` (오프라인 캐시 없음).
 - **비즈니스 로직 분리:** 순위 계산(`calculateStandings`) 및 한울 대진표 생성(`generateMatches`) 로직은 순수 함수(`src/lib/...`)로 분리하여 테스트 가능하게 작성한다.
 - **모바일 UX:** 모든 핵심 화면(대진표, 순위표, 점수 입력 모달)은 375px~430px 모바일 뷰포트 기준으로 한 손 조작이 편하게 설계한다.

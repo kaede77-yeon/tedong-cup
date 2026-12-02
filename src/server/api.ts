@@ -4,9 +4,13 @@ import { z } from "zod";
 import { SESSION_COOKIE, verifySessionToken } from "./auth";
 import { HttpError } from "./errors";
 
+export function isAdmin(req: NextRequest): boolean {
+  return verifySessionToken(req.cookies.get(SESSION_COOKIE)?.value);
+}
+
 /** 쓰기 API 공통 인증 (proxy.ts에 더한 2차 방어) */
 export function requireAdmin(req: NextRequest): void {
-  if (!verifySessionToken(req.cookies.get(SESSION_COOKIE)?.value)) {
+  if (!isAdmin(req)) {
     throw new HttpError(401, "관리자 인증이 필요합니다.");
   }
 }

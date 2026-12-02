@@ -14,7 +14,7 @@ const POLL_MS = 10_000;
 
 interface Props {
   initial: TournamentDetail;
-  /** 관리자 모드: 경기 탭 시 점수 입력 */
+  /** 관리자 모드: 점수 지우기 가능 (점수 입력·수정은 진행 중 대회면 누구나 가능) */
   admin?: boolean;
   /** 관리자 화면에서 그룹 관련 추가 액션 렌더링 */
   groupActions?: (g: GroupView, refresh: () => void) => React.ReactNode;
@@ -38,7 +38,8 @@ export function TournamentView({ initial, admin = false, groupActions, showHeade
   const [editing, setEditing] = useState<Match | null>(null);
 
   const group = groups[Math.min(groupIdx, groups.length - 1)];
-  const editable = admin && tournament.status === "IN_PROGRESS";
+  // 진행 중 대회는 일반 회원도 경기를 눌러 점수를 입력·수정할 수 있다
+  const editable = tournament.status === "IN_PROGRESS";
   const progress = group ? Math.round((group.playedCount / group.matches.length) * 100) : 0;
 
   return (
@@ -135,6 +136,7 @@ export function TournamentView({ initial, admin = false, groupActions, showHeade
         <ScoreSheet
           group={group}
           match={editing}
+          canClear={admin}
           onClose={() => setEditing(null)}
           onSaved={() => {
             setEditing(null);

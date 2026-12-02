@@ -14,11 +14,14 @@ import { Button } from "./ui";
 export function ScoreSheet({
   group,
   match,
+  canClear = false,
   onClose,
   onSaved,
 }: {
   group: GroupView;
   match: Match;
+  /** 점수 지우기 버튼 표시 (관리자만) */
+  canClear?: boolean;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -77,7 +80,7 @@ export function ScoreSheet({
       onClose={onClose}
       footer={
         <div className="grid grid-cols-[auto_1fr] gap-2">
-          {match.scoreA !== null ? (
+          {canClear && match.scoreA !== null ? (
             <Button
               variant="secondary"
               disabled={busy}

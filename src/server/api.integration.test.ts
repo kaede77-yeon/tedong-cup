@@ -117,9 +117,37 @@ describe("인증", () => {
       groupsRoute.POST(req("POST", "/x", {}, false), ctx({ id: "x" })),
       completeRoute.POST(req("POST", "/x", {}, false), ctx({ id: "x" })),
       reopenRoute.POST(req("POST", "/x", undefined, false), ctx({ id: "x" })),
-      matchRoute.PATCH(req("PATCH", "/x", { scoreA: 6, scoreB: 1 }, false), ctx({ id: "x", order: "1" })),
     ]);
-    expect(results.map((r) => r.status)).toEqual(Array(10).fill(401));
+    expect(results.map((r) => r.status)).toEqual(Array(9).fill(401));
+  });
+
+  it("일반 회원: 진행 중 대회의 점수 입력·수정만 가능 (지우기·종료 대회·다른 쓰기는 불가)", async () => {
+    const t = await newTournament();
+    const entries = Array.from({ length: 5 }, (_, i) => ({ memberId: null, displayName: `u${i}` }));
+    const g = await json(await groupsRoute.POST(req("POST", "/", { name: "A", method: "HANUL_AA", size: 5, entries }), ctx({ id: t.id })));
+    const score = (body: unknown, order = "1") =>
+      matchRoute.PATCH(req("PATCH", "/", body, false), ctx({ id: g.id, order }));
+
+    // proxy 통과: 경기 점수 PATCH만 공개, 같은 경로의 다른 메서드·다른 그룹 API는 401
+    expect(proxy(req("PATCH", `/api/groups/${g.id}/matches/1`, { scoreA: 6, scoreB: 1 }, false)).status).toBe(200);
+    expect(proxy(req("DELETE", `/api/groups/${g.id}/matches/1`, undefined, false)).status).toBe(401);
+    expect(proxy(req("DELETE", `/api/groups/${g.id}`, undefined, false)).status).toBe(401);
+    expect(proxy(req("PATCH", `/api/groups/${g.id}/matches/1/x`, {}, false)).status).toBe(401);
+
+    // 입력·수정 가능, 잘못된 점수는 400
+    expect((await score({ scoreA: 6, scoreB: 1 })).status).toBe(200);
+    expect(await json(await score({ scoreA: 3, scoreB: 6 }))).toMatchObject({ scoreA: 3, scoreB: 6 });
+    expect((await score({ scoreA: 6, scoreB: 6 })).status).toBe(400);
+    // 점수 지우기는 관리자만
+    expect((await score(null)).status).toBe(401);
+    expect((await matchRoute.PATCH(req("PATCH", "/", null), ctx({ id: g.id, order: "1" }))).status).toBe(200);
+
+    // 종료된 대회는 입력 불가
+    const award = { winners: ["1", "2"], runnersUp: ["3", "4"] };
+    expect((await completeRoute.POST(req("POST", "/", { awards: { [g.id]: award } }), ctx({ id: t.id }))).status).toBe(200);
+    const locked = await score({ scoreA: 6, scoreB: 2 }, "2");
+    expect(locked.status).toBe(409);
+    expect((await json(locked)).error).toContain("종료된 대회");
   });
 
   it("위조된 쿠키는 거부", async () => {
