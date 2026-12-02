@@ -1,7 +1,7 @@
 import "server-only";
 import { after } from "next/server";
 import { sendNotification, WebPushError } from "web-push";
-import type { Group, NoticeItem, Tournament } from "@/lib/types";
+import type { NoticeItem, Tournament } from "@/lib/types";
 import { getDb } from "./db";
 import { env } from "./env";
 
@@ -57,26 +57,6 @@ export const tournamentPayload = (t: Tournament): PushPayload => {
     body: `${t.title} (${m}월 ${d}일)`,
     url: `/tournaments/${t.id}`,
     tag: `tournament-${t.id}`,
-  };
-};
-
-/** 대회 종료: 그룹별 우승자 이름을 함께 알린다 */
-export const tournamentCompletedPayload = (
-  t: Tournament,
-  groups: Pick<Group, "name" | "participants" | "awards">[],
-): PushPayload => {
-  const nameOf = (g: (typeof groups)[number], code: string) => g.participants.find((p) => p.code === code)?.displayName ?? code;
-  const winners = groups
-    .filter((g) => g.awards)
-    .map((g) => {
-      const names = g.awards!.winners.map((c) => nameOf(g, c)).join("·");
-      return groups.length > 1 ? `${g.name} 우승 ${names}` : `우승 ${names}`;
-    });
-  return {
-    title: "테동회 대회 결과가 확정되었습니다",
-    body: [t.title, ...winners].join(" · "),
-    url: `/tournaments/${t.id}`,
-    tag: `tournament-done-${t.id}`,
   };
 };
 
