@@ -313,7 +313,12 @@ export async function createGroup(tournamentId: string, input: CreateGroupInput,
   // 코드 배정을 먼저 검증(인원·조·중복)한 뒤, 게스트 명부 등록은 마지막에 수행
   const entries: EntryInput[] = input.entries.map((e) => {
     const m = e.memberId ? byId.get(e.memberId)! : null;
-    return { memberId: e.memberId ?? null, displayName: m ? memberLabel(toMember(m)) : e.displayName, side: e.side };
+    return {
+      memberId: e.memberId ?? null,
+      displayName: m ? memberLabel(toMember(m)) : e.displayName,
+      side: e.side,
+      seedCode: e.seedCode,
+    };
   });
   let participants: ReturnType<typeof assignCodes>;
   try {

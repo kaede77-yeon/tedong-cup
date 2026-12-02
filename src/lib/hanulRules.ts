@@ -1,4 +1,5 @@
 import rules from "@/data/hanulRules.json";
+import seeds from "@/data/hanulSeeds.json";
 import type { MatchMethod, Side } from "./types";
 
 /** AA 방식 코드 순서 (1..9, A(10)..G(16)) */
@@ -57,4 +58,19 @@ export function codesFor(method: MatchMethod, size: number): { code: string; sid
     ...AB_SIDE_A_CODES.slice(0, half).split("").map((code) => ({ code, side: "A" as const })),
     ...AB_SIDE_B_CODES.slice(0, half).split("").map((code) => ({ code, side: "B" as const })),
   ];
+}
+
+/**
+ * 한울AA 시드 번호 (시드 1, 시드 2… 순서). 시드 배정을 지원하지 않는 인원은 빈 배열.
+ * 예: 10명 → ["1", "8", "A"]
+ */
+export function seedCodesFor(method: MatchMethod, size: number): string[] {
+  if (method !== "HANUL_AA") return [];
+  return (seeds.HANUL_AA as Record<string, string[]>)[String(size)] ?? [];
+}
+
+/** 코드 표시용: 영문 코드는 숫자를 함께 보여 준다 (A → "A(10)") */
+export function codeLabel(code: string): string {
+  const i = AA_CODES.indexOf(code);
+  return i >= 9 ? `${code}(${i + 1})` : code;
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import rules from "@/data/hanulRules.json";
-import { codesFor, getSchedule, ruleKey, SUPPORTED_SIZES } from "./hanulRules";
+import seeds from "@/data/hanulSeeds.json";
+import { codeLabel, codesFor, getSchedule, ruleKey, seedCodesFor, SUPPORTED_SIZES } from "./hanulRules";
 import type { MatchMethod } from "./types";
 
 // 지원하는 모든 (방식, 인원) 조합
@@ -65,5 +66,29 @@ describe("한울 규칙표 불변식", () => {
     expect(() => getSchedule("HANUL_AA", 4)).toThrow();
     expect(() => getSchedule("HANUL_AA", 17)).toThrow();
     expect(() => getSchedule("HANUL_AB", 9)).toThrow();
+  });
+});
+
+describe("한울AA 시드 규칙", () => {
+  it("문서(seed-doc) 기준 시드 번호", () => {
+    expect(seedCodesFor("HANUL_AA", 5)).toEqual([]);
+    expect(seedCodesFor("HANUL_AA", 6)).toEqual(["1", "3"]);
+    expect(seedCodesFor("HANUL_AA", 10)).toEqual(["1", "8", "A"]);
+    expect(seedCodesFor("HANUL_AA", 16)).toEqual(["1", "6", "B", "G", "7", "A"]);
+    expect(seedCodesFor("HANUL_AB", 8)).toEqual([]);
+  });
+
+  it.each(Object.keys(seeds.HANUL_AA).map(Number))("%i명: 시드 번호는 해당 인원의 코드이며 중복이 없다", (size) => {
+    const valid = new Set(codesFor("HANUL_AA", size).map((c) => c.code));
+    const sc = seedCodesFor("HANUL_AA", size);
+    expect(sc.length).toBeGreaterThan(0);
+    expect(new Set(sc).size).toBe(sc.length);
+    for (const c of sc) expect(valid.has(c)).toBe(true);
+  });
+
+  it("영문 코드는 숫자를 함께 표시", () => {
+    expect(codeLabel("7")).toBe("7");
+    expect(codeLabel("A")).toBe("A(10)");
+    expect(codeLabel("G")).toBe("G(16)");
   });
 });

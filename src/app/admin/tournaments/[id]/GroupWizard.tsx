@@ -1,10 +1,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Check, Shuffle, X } from "lucide-react";
+import { Check, Pin, Shuffle, X } from "lucide-react";
 import { Button, Notice } from "@/components/ui";
 import { api } from "@/lib/client";
-import { SUPPORTED_SIZES } from "@/lib/hanulRules";
+import { codeLabel, seedCodesFor, SUPPORTED_SIZES } from "@/lib/hanulRules";
 import type { MatchMethod, Member, Side } from "@/lib/types";
 
 interface Entry {
@@ -15,7 +15,15 @@ interface Entry {
   register?: boolean;
 }
 
-const STEPS = ["그룹명", "매칭 방식", "인원", "참가자", "확인"] as const;
+type StepId = "name" | "method" | "size" | "entries" | "seed" | "confirm";
+const STEP_TITLES: Record<StepId, string> = {
+  name: "그룹명",
+  method: "매칭 방식",
+  size: "인원",
+  entries: "참가자",
+  seed: "시드 배정",
+  confirm: "확인",
+};
 
 const label = (m: Member) => (m.nickname ? `${m.name}(${m.nickname})` : m.name);
 
@@ -39,6 +47,9 @@ export function GroupWizard({
   const [method, setMethod] = useState<MatchMethod>("HANUL_AA");
   const [size, setSize] = useState<number | null>(null);
   const [entries, setEntries] = useState<Entry[]>([]);
+  const [useSeed, setUseSeed] = useState(false);
+  /** 시드 번호 → 참가자 key */
+  const [seeds, setSeeds] = useState<Record<string, string>>({});
   const [target, setTarget] = useState<Side>("A"); // AB 입력 대상 조
   const [query, setQuery] = useState("");
   const [guest, setGuest] = useState("");
@@ -47,6 +58,14 @@ export function GroupWizard({
   const [error, setError] = useState<string | null>(null);
 
   const isAB = method === "HANUL_AB";
+  const seedCodes = size ? seedCodesFor(method, size) : [];
+  const seeding = useSeed && seedCodes.length > 0;
+  const steps: StepId[] = ["name", "method", "size", "entries", ...(seeding ? (["seed"] as const) : []), "confirm"];
+  const current = steps[step];
+  // 빠진 참가자를 가리키는 시드는 무시
+  const seedOf = (code: string) => (entries.some((e) => e.key === seeds[code]) ? seeds[code] : undefined);
+  const seedByKey = new Map(seedCodes.flatMap((c) => (seedOf(c) ? [[seedOf(c)!, c] as const] : [])));
+  const seedsFull = seedCodes.every((c) => seedOf(c));
   const half = size ? size / 2 : 0;
   const countSide = (s: Side) => entries.filter((e) => e.side === s).length;
   const full = size !== null && (isAB ? countSide("A") === half && countSide("B") === half : entries.length === size);
@@ -89,11 +108,12 @@ export function GroupWizard({
         name,
         method,
         size,
-        entries: entries.map(({ memberId, displayName, side, register }) => ({
+        entries: entries.map(({ key, memberId, displayName, side, register }) => ({
           memberId,
           displayName,
           side,
           register,
+          seedCode: seeding ? seedByKey.get(key) : undefined,
         })),
       });
       onCreated();
@@ -103,7 +123,14 @@ export function GroupWizard({
     }
   }
 
-  const canNext = [name.trim().length > 0, true, size !== null, full, true][step];
+  const canNext = {
+    name: name.trim().length > 0,
+    method: true,
+    size: size !== null,
+    entries: full,
+    seed: seedsFull,
+    confirm: true,
+  }[current];
 
   const entryList = (side?: Side) => {
     const list = entries.filter((e) => e.side === side);
@@ -154,9 +181,9 @@ export function GroupWizard({
         <header className="flex items-center justify-between px-4 pt-4">
           <div>
             <p className="text-xs font-medium text-muted">
-              그룹 추가 · {step + 1}/{STEPS.length}
+              그룹 추가 · {step + 1}/{steps.length}
             </p>
-            <h2 className="mt-0.5 text-xl font-bold tracking-tight">{STEPS[step]}</h2>
+            <h2 className="mt-0.5 text-xl font-bold tracking-tight">{STEP_TITLES[current]}</h2>
           </div>
           <button
             onClick={onClose}
@@ -167,13 +194,13 @@ export function GroupWizard({
           </button>
         </header>
         <div className="flex gap-1 px-4 pt-3 pb-1">
-          {STEPS.map((s, i) => (
+          {steps.map((s, i) => (
             <span key={s} className={`h-1 flex-1 rounded-full transition ${i <= step ? "bg-primary" : "bg-subtle"}`} />
           ))}
         </div>
 
         <div className="flex-1 overflow-y-auto px-4 py-5">
-          {step === 0 && (
+          {current === "name" && (
             <label className="block">
               <span className="text-sm font-medium text-muted">그룹명</span>
               <input
@@ -186,7 +213,7 @@ export function GroupWizard({
             </label>
           )}
 
-          {step === 1 && (
+          {current === "method" && (
             <div className="space-y-3">
               {(
                 [
@@ -205,6 +232,8 @@ export function GroupWizard({
                       setMethod(m);
                       setSize(null);
                       setEntries([]);
+                      setUseSeed(false);
+                      setSeeds({});
                     }
                   }}
                   className={`block w-full rounded-card border p-4 text-left shadow-xs transition active:scale-[0.99] ${
@@ -221,7 +250,7 @@ export function GroupWizard({
             </div>
           )}
 
-          {step === 2 && (
+          {current === "size" && (
             <>
               <div className="grid grid-cols-4 gap-2">
                 {SUPPORTED_SIZES[method].map((n) => (
@@ -230,6 +259,7 @@ export function GroupWizard({
                     onClick={() => {
                       setSize(n);
                       setEntries((prev) => (prev.length > n ? [] : prev));
+                      setSeeds({});
                     }}
                     className={`tabular h-14 rounded-btn border text-lg font-semibold shadow-xs transition active:scale-95 ${
                       size === n
@@ -242,10 +272,40 @@ export function GroupWizard({
                 ))}
               </div>
               {size && <p className="mt-4 text-sm text-muted">총 {size}경기 · 1인당 4경기</p>}
+              {seedCodes.length > 0 && (
+                <div className="mt-6">
+                  <p className="text-sm font-semibold">순번 배정</p>
+                  <div className="mt-2 grid grid-cols-2 rounded-tab bg-subtle p-1" role="radiogroup" aria-label="순번 배정">
+                    {(
+                      [
+                        [false, "전원 무작위"],
+                        [true, "시드 배정"],
+                      ] as const
+                    ).map(([v, t]) => (
+                      <button
+                        key={t}
+                        role="radio"
+                        aria-checked={useSeed === v}
+                        onClick={() => setUseSeed(v)}
+                        className={`h-11 rounded-tab-item text-sm font-semibold transition ${
+                          useSeed === v ? "bg-tab-on text-tab-on-fg shadow-sm" : "text-muted hover:text-ink"
+                        }`}
+                      >
+                        {t}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="mt-2 text-sm text-muted">
+                    {useSeed
+                      ? `시드 ${seedCodes.length}명을 ${seedCodes.map(codeLabel).join(", ")}번에 고정하고 나머지는 무작위로 배정합니다.`
+                      : "모든 참가자의 순번을 무작위로 배정합니다."}
+                  </p>
+                </div>
+              )}
             </>
           )}
 
-          {step === 3 && size && (
+          {current === "entries" && size && (
             <div className="space-y-3">
               {isAB ? (
                 <>
@@ -318,7 +378,48 @@ export function GroupWizard({
             </div>
           )}
 
-          {step === 4 && size && (
+          {current === "seed" && (
+            <div className="space-y-3">
+              <p className="text-sm text-muted">
+                시드 순서대로 해당 번호에 고정할 선수를 고르세요. 나머지 선수는 남은 번호에 무작위로 배정됩니다.
+              </p>
+              <ul className="space-y-3">
+                {seedCodes.map((code, i) => {
+                  const picked = seedOf(code);
+                  return (
+                    <li key={code} className="rounded-card border border-line bg-surface p-4 shadow-xs">
+                      <label className="flex items-center gap-3">
+                        <span className="tabular grid size-11 shrink-0 place-items-center rounded-full bg-primary-soft text-base font-bold text-primary-text">
+                          {code}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-xs font-medium text-muted">
+                            시드 {i + 1} · {codeLabel(code)}번
+                          </span>
+                          <select
+                            value={picked ?? ""}
+                            onChange={(e) => setSeeds((prev) => ({ ...prev, [code]: e.target.value }))}
+                            className="input mt-1 h-11"
+                          >
+                            <option value="">선수 선택</option>
+                            {entries
+                              .filter((e) => e.key === picked || !seedByKey.has(e.key))
+                              .map((e) => (
+                                <option key={e.key} value={e.key}>
+                                  {e.displayName}
+                                </option>
+                              ))}
+                          </select>
+                        </span>
+                      </label>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
+
+          {current === "confirm" && size && (
             <div className="space-y-3">
               <dl className="divide-y divide-line rounded-card border border-line bg-surface text-[17px] shadow-xs">
                 {(
@@ -326,6 +427,7 @@ export function GroupWizard({
                     ["그룹", name],
                     ["방식", `${isAB ? "한울AB" : "한울AA"} · ${size}명`],
                     ["경기", `총 ${size}경기 (1인당 4경기)`],
+                    ...(seeding ? ([["순번", `시드 ${seedCodes.length}명 고정 · 나머지 무작위`]] as const) : []),
                   ] as const
                 ).map(([k, v]) => (
                   <div key={k} className="flex items-center justify-between px-4 py-3">
@@ -334,9 +436,22 @@ export function GroupWizard({
                   </div>
                 ))}
               </dl>
+              {seeding && (
+                <ul className="divide-y divide-line rounded-card border border-line bg-surface shadow-xs">
+                  {seedCodes.map((code, i) => (
+                    <li key={code} className="flex items-center gap-3 px-4 py-3">
+                      <Pin className="size-4 shrink-0 text-primary-text" aria-hidden />
+                      <span className="text-sm text-muted">
+                        시드 {i + 1} · {codeLabel(code)}번
+                      </span>
+                      <span className="ml-auto font-medium">{entries.find((e) => e.key === seedOf(code))?.displayName}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
               <Notice tone="info">
                 <Shuffle className="mt-0.5 size-4 shrink-0" />
-                생성하면 참가자 순번이 {isAB ? "A·B그룹 안에서 각각 " : ""}무작위로 배정되고 대진표가 만들어집니다.
+                생성하면{seeding ? " 시드 선수를 제외한" : ""} 참가자 순번이 {isAB ? "A·B그룹 안에서 각각 " : ""}무작위로 배정되고 대진표가 만들어집니다.
               </Notice>
               <p className="px-1 text-sm text-muted">
                 게스트 {entries.filter((e) => !e.memberId && !e.register).length}명은 누적 통계에 포함되지 않습니다.
@@ -355,10 +470,10 @@ export function GroupWizard({
           <Button variant="secondary" onClick={() => (step === 0 ? onClose() : setStep(step - 1))}>
             {step === 0 ? "취소" : "이전"}
           </Button>
-          {step < STEPS.length - 1 ? (
+          {step < steps.length - 1 ? (
             <Button disabled={!canNext} onClick={() => setStep(step + 1)}>
               다음
-              {step === 3 && size && !full && ` (${isAB ? countSide("A") + countSide("B") : entries.length}/${size})`}
+              {current === "entries" && size && !full && ` (${isAB ? countSide("A") + countSide("B") : entries.length}/${size})`}
             </Button>
           ) : (
             <Button disabled={busy} onClick={create}>

@@ -79,6 +79,49 @@ describe("assignCodes", () => {
   });
 });
 
+describe("assignCodes 시드 배정 (한울AA)", () => {
+  it("시드 선수는 지정 번호에 고정, 나머지는 남은 번호에 무작위", () => {
+    const entries = people(10);
+    entries[3].seedCode = "1";
+    entries[7].seedCode = "8";
+    entries[9].seedCode = "A";
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const ps = assignCodes("HANUL_AA", 10, entries, seeded(seed));
+      const codeOf = (id: string) => ps.find((p) => p.memberId === id)!.code;
+      expect([codeOf("p4"), codeOf("p8"), codeOf("p10")]).toEqual(["1", "8", "A"]);
+      expect(ps.map((p) => p.code).join("")).toBe("123456789A");
+      expect(new Set(ps.map((p) => p.memberId)).size).toBe(10);
+    }
+    // 시드 외 선수는 여전히 무작위
+    const rest = (s: number) => assignCodes("HANUL_AA", 10, entries, seeded(s)).map((p) => p.memberId);
+    expect(rest(1)).not.toEqual(rest(2));
+  });
+
+  it("일부 시드만 지정해도 된다", () => {
+    const entries = people(6);
+    entries[5].seedCode = "3";
+    const ps = assignCodes("HANUL_AA", 6, entries, seeded(1));
+    expect(ps.find((p) => p.code === "3")!.memberId).toBe("p6");
+  });
+
+  it("규칙에 없는 번호, 중복 번호, 미지원 인원, AB 방식은 에러", () => {
+    const withSeeds = (n: number, ...codes: string[]) => {
+      const e = people(n);
+      codes.forEach((c, i) => (e[i].seedCode = c));
+      return e;
+    };
+    expect(() => assignCodes("HANUL_AA", 10, withSeeds(10, "2"))).toThrow(/1, 8, A\(10\)번/);
+    expect(() => assignCodes("HANUL_AA", 10, withSeeds(10, "1", "1"))).toThrow(/두 명/);
+    expect(() => assignCodes("HANUL_AA", 5, withSeeds(5, "1"))).toThrow(/시드 배정을 지원하지 않습니다/);
+    const ab = [
+      ...people(4, "a").map((e) => ({ ...e, side: "A" as const })),
+      ...people(4, "b").map((e) => ({ ...e, side: "B" as const })),
+    ];
+    ab[0].seedCode = "1";
+    expect(() => assignCodes("HANUL_AB", 8, ab)).toThrow(/한울AA 방식에서만/);
+  });
+});
+
 describe("generateMatches", () => {
   it("규칙표 순서대로 미입력 경기를 만든다", () => {
     const ms = generateMatches("HANUL_AB", 8);

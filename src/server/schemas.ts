@@ -53,6 +53,7 @@ export const groupCreateSchema = z.object({
         memberId: z.string().nullable(),
         displayName: z.string().trim().min(1).max(30),
         side: z.enum(["A", "B"]).optional(),
+        seedCode: z.string().length(1).optional(),
         register: z.boolean().optional(),
       }),
     )

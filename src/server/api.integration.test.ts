@@ -308,6 +308,23 @@ describe("대회 전체 흐름", () => {
     expect(stats.reduce((n: number, s: { thirds: number }) => n + s.thirds, 0)).toBe(2);
   });
 
+  it("AA 시드 배정: 지정 선수는 번호 고정, 규칙에 없는 번호는 400", async () => {
+    const t = await newTournament();
+    const entries = Array.from({ length: 9 }, (_, i) => ({ memberId: null, displayName: `s${i}` }));
+    const post = (es: object[]) =>
+      groupsRoute.POST(req("POST", "/", { name: "A", method: "HANUL_AA", size: 9, entries: es }), ctx({ id: t.id }));
+    const bad = entries.map((e, i) => (i === 0 ? { ...e, seedCode: "2" } : e));
+    expect((await post(bad)).status).toBe(400);
+
+    const seededEntries = entries.map((e, i) => (i < 3 ? { ...e, seedCode: ["1", "4", "8"][i] } : e));
+    const r = await post(seededEntries);
+    expect(r.status).toBe(201);
+    const g = await json(r);
+    const codeOf = (n: string) => g.participants.find((p: { displayName: string }) => p.displayName === n).code;
+    expect([codeOf("s0"), codeOf("s1"), codeOf("s2")]).toEqual(["1", "4", "8"]);
+    expect(g.participants[0].seedCode).toBeUndefined(); // 시드 정보는 저장하지 않는다
+  });
+
   it("AA 12명은 2코트용 대진, variant 필드는 무시", async () => {
     const t = await newTournament();
     const entries = Array.from({ length: 12 }, (_, i) => ({ memberId: null, displayName: `g${i}` }));

@@ -1,4 +1,4 @@
-import { codesFor, getSchedule, isSupported } from "./hanulRules";
+import { codeLabel, codesFor, getSchedule, isSupported, seedCodesFor } from "./hanulRules";
 import type { Match, MatchMethod, Participant, Side } from "./types";
 
 export type Rng = () => number;
@@ -18,11 +18,14 @@ export interface EntryInput {
   displayName: string;
   /** AB 방식에서 필수 */
   side?: Side;
+  /** 한울AA 시드 배정: 이 번호로 고정 (규칙표의 시드 번호만 허용) */
+  seedCode?: string;
 }
 
 /**
  * 참가자에게 한울 코드(순번)를 무작위 배정한다.
  * AB 방식은 A조/B조 각각의 코드 범위 안에서 따로 섞는다.
+ * AA 방식에서 seedCode를 지정한 참가자는 그 번호로 고정하고, 나머지만 남은 번호에 무작위 배정한다.
  */
 export function assignCodes(
   method: MatchMethod,
@@ -42,9 +45,24 @@ export function assignCodes(
   }
 
   const codes = codesFor(method, size);
+  const seeded = entries.filter((e) => e.seedCode);
+  if (seeded.length > 0) {
+    if (method !== "HANUL_AA") throw new Error("시드 배정은 한울AA 방식에서만 사용할 수 있습니다.");
+    const allowed = seedCodesFor(method, size);
+    if (allowed.length === 0) throw new Error(`${size}명은 시드 배정을 지원하지 않습니다.`);
+    const bad = seeded.find((e) => !allowed.includes(e.seedCode!));
+    if (bad) throw new Error(`${size}명의 시드 번호는 ${allowed.map(codeLabel).join(", ")}번입니다. (${bad.seedCode} 불가)`);
+    if (new Set(seeded.map((e) => e.seedCode)).size !== seeded.length) throw new Error("같은 시드 번호에 두 명을 배정할 수 없습니다.");
+  }
+
   if (method === "HANUL_AA") {
-    const shuffled = shuffle(entries, rng);
-    return codes.map(({ code }, i) => toParticipant(code, undefined, shuffled[i]));
+    const fixed = new Map(seeded.map((e) => [e.seedCode!, e]));
+    const rest = shuffle(
+      entries.filter((e) => !e.seedCode),
+      rng,
+    );
+    let i = 0;
+    return codes.map(({ code }) => toParticipant(code, undefined, fixed.get(code) ?? rest[i++]));
   }
 
   const result: Participant[] = [];
