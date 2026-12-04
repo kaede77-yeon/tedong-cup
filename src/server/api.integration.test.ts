@@ -353,6 +353,33 @@ describe("대회 전체 흐름", () => {
     expect(g.participants[0].seedCode).toBeUndefined(); // 시드 정보는 저장하지 않는다
   });
 
+  it("슈퍼타이 그룹: 10점 선취·2점 차 점수만 허용, 일반 그룹은 기존 6게임 규칙", async () => {
+    const t = await newTournament();
+    const entries = (p: string) => Array.from({ length: 5 }, (_, i) => ({ memberId: null, displayName: `${p}${i}` }));
+    const st = await json(
+      await groupsRoute.POST(
+        req("POST", "/", { name: "S", method: "HANUL_AA", size: 5, superTie: true, entries: entries("s") }),
+        ctx({ id: t.id }),
+      ),
+    );
+    expect(st.superTie).toBe(true);
+    const score = (id: string, scoreA: number, scoreB: number) =>
+      matchRoute.PATCH(req("PATCH", "/", { scoreA, scoreB }), ctx({ id, order: "1" }));
+    expect((await score(st.id, 6, 4)).status).toBe(400);
+    expect((await score(st.id, 10, 9)).status).toBe(400);
+    expect(await json(await score(st.id, 14, 12))).toMatchObject({ scoreA: 14, scoreB: 12 });
+    expect((await score(st.id, 8, 10)).status).toBe(200);
+    const detail = await json(await tournamentRoute.GET(req("GET", "/"), ctx({ id: t.id })));
+    expect(detail.groups[0]).toMatchObject({ superTie: true });
+
+    const normal = await json(
+      await groupsRoute.POST(req("POST", "/", { name: "N", method: "HANUL_AA", size: 5, entries: entries("n") }), ctx({ id: t.id })),
+    );
+    expect(normal.superTie).toBeUndefined();
+    expect((await score(normal.id, 10, 8)).status).toBe(400);
+    expect((await score(normal.id, 6, 4)).status).toBe(200);
+  });
+
   it("AA 12명은 2코트용 대진, variant 필드는 무시", async () => {
     const t = await newTournament();
     const entries = Array.from({ length: 12 }, (_, i) => ({ memberId: null, displayName: `g${i}` }));

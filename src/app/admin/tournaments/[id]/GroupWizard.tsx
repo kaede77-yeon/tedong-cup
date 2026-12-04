@@ -48,6 +48,7 @@ export function GroupWizard({
   const [size, setSize] = useState<number | null>(null);
   const [entries, setEntries] = useState<Entry[]>([]);
   const [useSeed, setUseSeed] = useState(false);
+  const [superTie, setSuperTie] = useState(false);
   /** 시드 번호 → 참가자 key */
   const [seeds, setSeeds] = useState<Record<string, string>>({});
   const [target, setTarget] = useState<Side>("A"); // AB 입력 대상 조
@@ -108,6 +109,7 @@ export function GroupWizard({
         name,
         method,
         size,
+        superTie,
         entries: entries.map(({ key, memberId, displayName, side, register }) => ({
           memberId,
           displayName,
@@ -272,6 +274,36 @@ export function GroupWizard({
                 ))}
               </div>
               {size && <p className="mt-4 text-sm text-muted">총 {size}경기 · 1인당 4경기</p>}
+              {size && (
+                <div className="mt-6">
+                  <p className="text-sm font-semibold">경기 점수 방식</p>
+                  <div className="mt-2 grid grid-cols-2 rounded-tab bg-subtle p-1" role="radiogroup" aria-label="경기 점수 방식">
+                    {(
+                      [
+                        [false, "일반 (6게임)"],
+                        [true, "슈퍼타이 (10점)"],
+                      ] as const
+                    ).map(([v, t]) => (
+                      <button
+                        key={t}
+                        role="radio"
+                        aria-checked={superTie === v}
+                        onClick={() => setSuperTie(v)}
+                        className={`h-11 rounded-tab-item text-sm font-semibold transition ${
+                          superTie === v ? "bg-tab-on text-tab-on-fg shadow-sm" : "text-muted hover:text-ink"
+                        }`}
+                      >
+                        {t}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="mt-2 text-sm text-muted">
+                    {superTie
+                      ? "10점을 먼저 따면 승리, 9:9부터는 2점 차가 나야 끝납니다. 점수는 직접 입력합니다. (예: 10:8, 14:12)"
+                      : "6게임 선승제 (5:5 타이브레이크). 점수는 버튼으로 선택합니다."}
+                  </p>
+                </div>
+              )}
               {seedCodes.length > 0 && (
                 <div className="mt-6">
                   <p className="text-sm font-semibold">순번 배정</p>
@@ -427,6 +459,7 @@ export function GroupWizard({
                     ["그룹", name],
                     ["방식", `${isAB ? "한울AB" : "한울AA"} · ${size}명`],
                     ["경기", `총 ${size}경기 (1인당 4경기)`],
+                    ["점수", superTie ? "슈퍼타이 (10점 선취)" : "일반 (6게임 선승)"],
                     ...(seeding ? ([["순번", `시드 ${seedCodes.length}명 고정 · 나머지 무작위`]] as const) : []),
                   ] as const
                 ).map(([k, v]) => (

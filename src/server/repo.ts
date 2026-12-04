@@ -36,6 +36,7 @@ interface GroupDoc {
   order: number;
   method: MatchMethod;
   size: number;
+  superTie?: boolean;
   participants: { code: string; side?: Side; memberId: ObjectId | null; displayName: string }[];
   matches: (Match & { updatedAt?: Date })[];
   awards?: Awards;
@@ -76,6 +77,7 @@ const toGroup = (d: WithId<GroupDoc>): Group => ({
   order: d.order,
   method: d.method,
   size: d.size,
+  ...(d.superTie ? { superTie: true } : {}),
   participants: d.participants.map((p) => ({
     code: p.code,
     ...(p.side ? { side: p.side } : {}),
@@ -285,6 +287,7 @@ export interface CreateGroupInput {
   name: string;
   method: MatchMethod;
   size: number;
+  superTie?: boolean;
   entries: (EntryInput & { register?: boolean })[];
 }
 
@@ -344,6 +347,7 @@ export async function createGroup(tournamentId: string, input: CreateGroupInput,
     order,
     method: input.method,
     size: input.size,
+    ...(input.superTie ? { superTie: true } : {}),
     participants: participants.map((p) => ({ ...p, memberId: p.memberId ? new ObjectId(p.memberId) : null })),
     matches: generateMatches(input.method, input.size),
     createdAt: new Date(),
@@ -389,7 +393,7 @@ export async function setMatchScore(
   }
   if (!g.matches.some((m) => m.order === order)) throw notFound("경기");
   if (score) {
-    const v = validateScore(score.scoreA, score.scoreB);
+    const v = validateScore(score.scoreA, score.scoreB, { superTie: g.superTie });
     if (!v.ok) throw badRequest(v.error);
   }
   // 경기 단위 $set → 다른 경기 동시 입력과 충돌하지 않음

@@ -47,6 +47,7 @@ export const groupCreateSchema = z.object({
   name: z.string().trim().min(1, "그룹명을 입력해 주세요.").max(20),
   method: z.enum(["HANUL_AA", "HANUL_AB"]),
   size: z.number().int().min(5).max(16),
+  superTie: z.boolean().optional(),
   entries: z
     .array(
       z.object({

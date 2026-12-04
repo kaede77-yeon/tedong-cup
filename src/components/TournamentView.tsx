@@ -82,6 +82,7 @@ export function TournamentView({ initial, admin = false, groupActions, showHeade
             <div className="flex items-center justify-between text-xs text-muted">
               <span>
                 {group.name} · {group.method === "HANUL_AA" ? "한울AA" : "한울AB"} {group.size}명
+                {group.superTie && " · 슈퍼타이"}
               </span>
               <span className="tabular font-medium text-ink">
                 {group.playedCount}/{group.matches.length} 경기

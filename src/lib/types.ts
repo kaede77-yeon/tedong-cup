@@ -36,6 +36,8 @@ export interface Group {
   order: number;
   method: MatchMethod;
   size: number;
+  /** 슈퍼타이(10점 선취, 2점 차) 방식. 없으면 일반 6게임 선승제 */
+  superTie?: boolean;
   participants: Participant[];
   matches: Match[];
   awards?: Awards;
